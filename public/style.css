@@ -28,7 +28,7 @@ body {
 /* 有背景图时由 client.js 动态挂这个类（不写死 url，避免文件缺失时报 404） */
 body.has-bg {
   background-image:
-    linear-gradient(160deg, rgba(20,26,46,.55) 0%, rgba(34,42,74,.55) 100%),
+    linear-gradient(160deg, rgba(18,22,40,.66) 0%, rgba(28,34,60,.66) 100%),
     var(--bg-image);
   background-position: center;
   background-size: cover;
@@ -83,7 +83,7 @@ body.has-bg {
 .btn:disabled { opacity: .5; }
 
 /* ============ 主界面 ============ */
-#game { padding: 14px; max-width: 1100px; margin: 0 auto; }
+#game { padding: 10px; max-width: 1100px; margin: 0 auto; }
 .topbar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
 
 .room-info { display: flex; align-items: center; gap: 10px; justify-content: center; }
@@ -93,24 +93,46 @@ body.has-bg {
   background: var(--panel-2); color: #fff; border: 1px solid var(--line);
   padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 13px;
 }
+.music-btn {
+  background: var(--panel-2); color: #fff; border: 1px solid var(--line);
+  width: 38px; height: 38px; border-radius: 12px; cursor: pointer; font-size: 17px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 
-/* 玩家徽章 */
-.players { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+/* 玩家列表：手机端两列卡片，名字 + 余额清晰可读 */
+.players {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  -webkit-overflow-scrolling: touch;
+}
 .player-chip {
   background: var(--panel); border: 1px solid transparent;
-  padding: 9px 12px; border-radius: 12px; font-size: 13px; white-space: nowrap;
-  flex: 0 0 auto; display: flex; align-items: center; gap: 7px; transition: all .2s;
+  padding: 9px 10px; border-radius: 12px; font-size: 13px;
+  display: flex; align-items: center; gap: 8px; transition: all .2s;
+  min-width: 0;
 }
-.player-chip .picon { font-size: 16px; line-height: 1; }
+.player-chip .picon { font-size: 18px; line-height: 1; flex: 0 0 auto; }
+.player-chip .pinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.player-chip .pname { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-chip .pname em { font-style: normal; color: var(--gold); font-size: 11px; }
+.player-chip .pmoney { font-size: 14px; font-weight: 800; color: var(--gold); }
 .player-chip.active { border-color: var(--gold); background: rgba(255,209,102,.12); }
 .player-chip.bankrupt { opacity: 0.45; }
 
 /* 骰子 */
 .dice { display: flex; gap: 10px; justify-content: center; }
 .die {
-  width: 46px; height: 46px; border-radius: 12px; background: #fff; color: #1c2233;
-  display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;
+  width: 52px; height: 52px; border-radius: 14px; background: #fff; color: #1c2233;
+  display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800;
   box-shadow: 0 6px 14px rgba(0,0,0,.35);
+}
+/* 摇动动画 */
+.die.shaking { animation: dice-shake .32s ease-in-out infinite; }
+@keyframes dice-shake {
+  0%   { transform: rotate(-14deg) translateY(0); }
+  25%  { transform: rotate(10deg)  translateY(-3px); }
+  50%  { transform: rotate(-10deg) translateY(1px); }
+  75%  { transform: rotate(12deg)  translateY(-2px); }
+  100% { transform: rotate(-14deg) translateY(0); }
 }
 
 .main { display: flex; flex-direction: column; gap: 14px; }
@@ -118,23 +140,23 @@ body.has-bg {
 /* ============ 棋盘 ============ */
 .board {
   display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(11, 1fr);
-  width: 100%; aspect-ratio: 1 / 1; gap: 3px;
-  background: var(--panel); border: 1px solid var(--line); padding: 6px; border-radius: 18px;
+  width: 100%; aspect-ratio: 1 / 1; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line); padding: 4px; border-radius: 16px;
 }
-/* 基础格子 */
+/* 基础格子（手机端优先：卡片饱满、字号偏大） */
 .cell {
-  position: relative; background: #ffffff; border-radius: 7px; padding: 2px;
-  font-size: 8px; overflow: hidden; display: flex; flex-direction: column;
+  position: relative; background: #ffffff; border-radius: 7px; padding: 3px;
+  font-size: 11px; overflow: hidden; display: flex; flex-direction: column;
   align-items: stretch; justify-content: flex-start; text-align: center;
-  border: 1px solid rgba(0,0,0,.10); color: #2b2f3a; gap: 1px;
+  border: 1px solid rgba(0,0,0,.10); color: #2b2f3a; gap: 2px;
 }
-.cell .group-bar { height: 5px; border-radius: 4px 4px 0 0; margin: -2px -2px 1px; flex: 0 0 auto; }
+.cell .group-bar { height: 5px; border-radius: 4px 4px 0 0; margin: -3px -3px 1px; flex: 0 0 auto; }
 .cell .group-bar-empty { height: 0; }
-.cell .tile-icon { font-size: 12px; line-height: 1.05; margin-top: 1px; }
-.cell .cname { line-height: 1.1; font-weight: 700; letter-spacing: -0.2px; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
-.cell .price { font-size: 7px; color: #6b7280; font-weight: 600; margin-top: auto; }
+.cell .tile-icon { font-size: 15px; line-height: 1.05; margin-top: 1px; }
+.cell .cname { line-height: 1.15; font-weight: 700; letter-spacing: -0.3px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .price { font-size: 9px; color: #6b7280; font-weight: 700; margin-top: auto; white-space: nowrap; }
 .cell .own-bar { height: 4px; border-radius: 2px; flex: 0 0 auto; }
-.cell .houses { font-size: 7px; color: #e67e22; letter-spacing: -1px; }
+.cell .houses { font-size: 8px; color: #e67e22; letter-spacing: -1px; }
 
 /* ---- 地产：白卡 + 地段色条 ---- */
 .cell.t-land { background: #fffdf8; }
@@ -226,8 +248,36 @@ body.has-bg {
 
 .tokens { position: absolute; inset: 0; pointer-events: none; }
 .token {
-  position: absolute; width: auto; height: auto; background: none; border: none;
-  box-shadow: none; font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));
+  position: absolute;
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.25);
+  font-size: 13px; line-height: 1; font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  transform: translate(-50%, -50%);
+  cursor: default;
+  overflow: hidden;
+}
+.token.me-token {
+  width: 30px; height: 30px;
+  border-color: #ffd166;
+  box-shadow: 0 0 0 2px rgba(255,209,102,.55), 0 2px 8px rgba(0,0,0,.6);
+}
+/* 当前回合玩家：棋子外圈加一圈高亮呼吸环 */
+.token.turn-token {
+  box-shadow: 0 0 0 3px rgba(255,209,102,.75), 0 2px 8px rgba(0,0,0,.6);
+  animation: token-pulse 1.4s ease-in-out infinite;
+}
+@keyframes token-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(255,209,102,.75), 0 2px 8px rgba(0,0,0,.6); }
+  50%      { box-shadow: 0 0 0 7px rgba(255,209,102,.35), 0 2px 8px rgba(0,0,0,.6); }
+}
+@media (min-width: 760px) {
+  .token { width: 32px; height: 32px; font-size: 14px; }
+  .token.me-token { width: 34px; height: 34px; }
 }
 
 /* ============ 侧栏 ============ */
@@ -250,14 +300,15 @@ body.has-bg {
 @media (min-width: 760px) {
   .topbar { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .main { flex-direction: row; align-items: flex-start; }
-  .board { width: min(620px, 58vw); height: min(620px, 58vw); aspect-ratio: auto; flex: 0 0 auto; }
+  .board { width: min(620px, 56vw); height: min(620px, 56vw); aspect-ratio: auto; flex: 0 0 auto; }
   .side { flex: 1; min-width: 280px; }
   .controls { flex-wrap: wrap; }
   #log { height: 220px; }
-  .cell { font-size: 10px; padding: 3px; }
-  .cell .tile-icon { font-size: 15px; }
-  .cell .price { font-size: 9px; }
-  .cell.corner { font-size: 11px; }
-  .cell.corner .tile-icon { font-size: 20px; }
-  .cell.corner .cname { font-size: 11px; }
+  .players { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+  .cell { font-size: 12px; padding: 4px; gap: 2px; }
+  .cell .tile-icon { font-size: 18px; }
+  .cell .price { font-size: 10px; }
+  .cell.corner { font-size: 13px; }
+  .cell.corner .tile-icon { font-size: 24px; }
+  .cell.corner .cname { font-size: 13px; }
 }

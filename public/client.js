@@ -1,8 +1,49 @@
 let ws = null;
 let state = null;
 let meId = null;
+let lastDice = null;
+let audioCtx = null;
 
 const $ = (id) => document.getElementById(id);
+
+// ---------- 骰子音效（Web Audio 兜底，无需音频文件） ----------
+function getAudioCtx() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+// 一声短促“咔哒”
+function diceClick(when, freq) {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.type = 'square';
+  osc.frequency.value = freq || 180 + Math.random() * 120;
+  gain.gain.setValueAtTime(0.12, when);
+  gain.gain.exponentialRampToValueAtTime(0.001, when + 0.08);
+  osc.start(when); osc.stop(when + 0.09);
+}
+
+function playDiceSound() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  // 连续 4 下碰撞声，模拟摇动骰子
+  for (let i = 0; i < 4; i++) diceClick(t + i * 0.07);
+}
+
+function shakeDice() {
+  document.querySelectorAll('#dice .die').forEach(el => el.classList.add('shaking'));
+  playDiceSound();
+}
+function stopShake() {
+  document.querySelectorAll('#dice .die').forEach(el => el.classList.remove('shaking'));
+}
 
 // 40 格 -> 11x11 棋盘坐标（外圈一圈，顺时针）
 function cellPos(i) {
@@ -42,17 +83,28 @@ function render() {
   $('game').classList.remove('hidden');
   $('roomCode').textContent = state.code;
 
-  // 玩家列表（高亮当前回合）
+  // 玩家列表（高亮当前回合），每人显示当前余额
   const currentId = state.players[state.current] && state.players[state.current].id;
-  $('players').innerHTML = state.players.map(p => `
+  $('players').innerHTML = state.players.map(p => {
+    const tag = p.bankrupt ? '破产' : (p.id === meId ? '我' : (p.id === currentId ? '回合' : ''));
+    return `
     <div class="player-chip ${p.id === currentId ? 'active' : ''} ${p.bankrupt ? 'bankrupt' : ''}">
       <span class="picon" style="color:${p.color}">${p.icon}</span>
-      ${p.name} · 💰${p.money} ${p.bankrupt ? '（破产）' : ''} ${p.id === meId ? '(我)' : ''}
-    </div>`).join('');
+      <span class="pinfo">
+        <span class="pname">${p.name}${tag ? ` <em>${tag}</em>` : ''}</span>
+        <span class="pmoney">💰${p.money}</span>
+      </span>
+    </div>`;
+  }).join('');
 
   // 骰子两个点数块
   const diceEls = document.querySelectorAll('#dice .die');
-  diceEls.forEach((el, i) => { el.textContent = state.dice[i] ?? '–'; });
+  const diceChanged = !lastDice || lastDice[0] !== state.dice[0] || lastDice[1] !== state.dice[1];
+  if (diceChanged) {
+    stopShake();
+    diceEls.forEach((el, i) => { el.textContent = state.dice[i] ?? '–'; });
+    lastDice = state.dice.slice();
+  }
 
   renderBoard();
   renderControls();
@@ -97,12 +149,23 @@ function renderBoard() {
 
     // 落在该格的玩家角色棋子
     const tokens = cell.querySelector('.tokens');
-    state.players.filter(p => p.pos === i && !p.bankrupt).forEach((p, k) => {
+    const currentId = state.players[state.current] && state.players[state.current].id;
+    const here = state.players.filter(p => p.pos === i && !p.bankrupt);
+    here.forEach((p, k) => {
       const t = document.createElement('div');
-      t.className = 'token';
-      t.textContent = p.icon;
-      t.style.left = `${3 + k * 15}px`;
-      t.style.bottom = '2px';
+      const isMe = p.id === meId;
+      const isTurn = p.id === currentId;
+      t.className = 'token' + (isMe ? ' me-token' : '') + (isTurn ? ' turn-token' : '');
+      // 徽章内显示名字首字，hover 显示全名
+      const label = /[\u4e00-\u9fa5]/.test(p.name) ? p.name.charAt(0) : p.name.slice(0, 2).toUpperCase();
+      t.textContent = label;
+      t.style.background = p.color;
+      t.title = `${p.name}（${isMe ? '我' : isTurn ? '当前回合' : ''}）`;
+      // 多人同格：分成两列，自动错开
+      const col = k % 2;
+      const row = Math.floor(k / 2);
+      t.style.left = `${22 + col * 16}%`;
+      t.style.top = `${28 + row * 26}%`;
       tokens.appendChild(t);
     });
 
@@ -163,7 +226,7 @@ $('joinBtn').onclick = () => {
 };
 
 $('readyBtn').onclick = () => send({ type: 'ready' });
-$('rollBtn').onclick = () => send({ type: 'roll' });
+$('rollBtn').onclick = () => { shakeDice(); send({ type: 'roll' }); };
 $('buyBtn').onclick = () => send({ type: 'buy' });
 $('skipBtn').onclick = () => send({ type: 'skipBuy' });
 $('endBtn').onclick = () => send({ type: 'end' });
@@ -189,15 +252,38 @@ connect();
   }
 
   const bgm = document.getElementById('bgm');
+  const musicBtn = $('musicBtn');
   if (bgm && assets.audio) {
     const src = bgm.querySelector('source');
     if (src) src.setAttribute('src', assets.audio);
     bgm.volume = 0.45;
     bgm.load();
+
+    let muted = localStorage.getItem('monoMusicMuted') === '1';
+    const updateBtn = () => {
+      if (!musicBtn) return;
+      musicBtn.classList.remove('hidden');
+      musicBtn.textContent = muted || bgm.paused ? '🔇' : '🔊';
+    };
+
+    bgm.addEventListener('error', () => console.warn('[BGM] 音频加载失败，检查文件是否存在/格式是否损坏：', assets.audio));
+    bgm.addEventListener('playing', updateBtn);
+
     const tryPlay = () => {
-      if (bgm.paused) bgm.play().catch(() => {});
-      document.removeEventListener('pointerdown', tryPlay);
+      if (!muted) bgm.play().catch((e) => console.warn('[BGM] 自动播放被拦截或失败：', e));
+      updateBtn();
     };
     document.addEventListener('pointerdown', tryPlay, { once: true });
+
+    if (musicBtn) {
+      musicBtn.onclick = (e) => {
+        e.stopPropagation();
+        muted = !muted;
+        localStorage.setItem('monoMusicMuted', muted ? '1' : '0');
+        if (muted) { bgm.pause(); } else { bgm.play().catch(() => {}); }
+        updateBtn();
+      };
+    }
+    updateBtn();
   }
 })();

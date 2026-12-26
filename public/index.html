@@ -34,6 +34,7 @@
         <b id="roomCode" class="room-code"></b>
         <button id="copyBtn" title="复制邀请链接">🔗 复制邀请</button>
       </div>
+      <button id="musicBtn" class="music-btn hidden" title="音乐开关">🔇</button>
       <div id="players" class="players"></div>
       <div class="dice" id="dice">
         <span class="die">–</span><span class="die">–</span>
@@ -61,7 +62,7 @@
   </div>
 
   <!-- 背景音乐：把音乐文件放到 public/opalite.mp3 即可自动生效 -->
-  <audio id="bgm" loop preload="none">
+  <audio id="bgm" loop preload="auto">
     <source src="opalite.mp3" type="audio/mpeg" />
   </audio>
 
